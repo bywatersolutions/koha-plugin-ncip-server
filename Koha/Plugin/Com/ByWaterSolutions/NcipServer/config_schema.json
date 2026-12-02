@@ -11,57 +11,163 @@
     }
   },
   "properties": {
-    "token_required": { "$ref": "#/definitions/flag" },
-    "auth_token": { "$ref": "#/definitions/optional_string" },
+    "token_required": {
+      "$ref": "#/definitions/flag",
+      "description": "If true, requests must include the token in the URL (.../ncip/{auth_token}). Requests without a matching token get a 403.",
+      "default": 0
+    },
+    "auth_token": {
+      "$ref": "#/definitions/optional_string",
+      "description": "The token to require."
+    },
     "allowed_ips": {
       "type": ["array", "string", "null"],
-      "items": { "type": "string" }
+      "items": { "type": "string" },
+      "description": "List of IP addresses and ranges (10.20.0.0/16, IPv6 works too) allowed to send NCIP requests. When not set, requests are accepted from any address."
     },
     "koha": {
       "type": "object",
       "additionalProperties": false,
+      "description": "NCIP behavior settings, the same block the standalone server used in its config.yml.",
       "properties": {
-        "userenv_borrowernumber": { "type": ["integer", "string", "null"] },
-        "framework": { "$ref": "#/definitions/optional_string" },
-        "item_branchcode": { "$ref": "#/definitions/optional_string" },
-        "always_generate_barcode": { "$ref": "#/definitions/flag" },
-        "barcode_prefix": { "$ref": "#/definitions/optional_string" },
-        "no_error_on_return_without_checkout": { "$ref": "#/definitions/flag" },
-        "trap_hold_on_accept_item": { "$ref": "#/definitions/flag" },
-        "trap_hold_on_checkin": { "$ref": "#/definitions/flag" },
+        "userenv_borrowernumber": {
+          "type": ["integer", "string", "null"],
+          "description": "Required. Borrowernumber of the librarian to act as. Best practice is to create an \"NCIP Librarian\" account."
+        },
+        "framework": {
+          "$ref": "#/definitions/optional_string",
+          "description": "Framework for records created by AcceptItem.",
+          "default": "FA"
+        },
+        "item_branchcode": {
+          "$ref": "#/definitions/optional_string",
+          "description": "Force items created by AcceptItem to this home/holding branch, defaults to the pickup branch. The special value __PATRON_BRANCHCODE__ uses the requesting patron's branch."
+        },
+        "always_generate_barcode": {
+          "$ref": "#/definitions/flag",
+          "description": "AcceptItem always generates a new barcode, even if the requested barcode is unused.",
+          "default": 0
+        },
+        "barcode_prefix": {
+          "$ref": "#/definitions/optional_string",
+          "description": "Prefix added to incoming barcodes by AcceptItem."
+        },
+        "no_error_on_return_without_checkout": {
+          "$ref": "#/definitions/flag",
+          "description": "CheckInItem returns success instead of an error when checking in an item with no checkout.",
+          "default": 0
+        },
+        "trap_hold_on_accept_item": {
+          "$ref": "#/definitions/flag",
+          "description": "AcceptItem traps the hold (sets it waiting or in transit).",
+          "default": 1
+        },
+        "trap_hold_on_checkin": {
+          "$ref": "#/definitions/flag",
+          "description": "CheckInItem traps the hold instead. Implies no_error_on_return_without_checkout.",
+          "default": 0
+        },
         "itemtype_map": {
           "type": ["object", "null"],
-          "additionalProperties": { "type": "string" }
+          "additionalProperties": { "type": "string" },
+          "description": "Map of ItemOptionalFields/Format values to Koha itemtypes for items created by AcceptItem."
         },
-        "replacement_price": { "type": ["number", "integer", "string", "null"] },
-        "item_callnumber": { "$ref": "#/definitions/optional_string" },
-        "item_itemtype": { "$ref": "#/definitions/optional_string" },
-        "item_ccode": { "$ref": "#/definitions/optional_string" },
-        "item_location": { "$ref": "#/definitions/optional_string" },
-        "do_not_include_user_identifier_primary_key": { "$ref": "#/definitions/flag" },
-        "user_id_lookup_field": { "$ref": "#/definitions/optional_string" },
+        "replacement_price": {
+          "type": ["number", "integer", "string", "null"],
+          "description": "Replacement price for items created by AcceptItem."
+        },
+        "item_callnumber": {
+          "$ref": "#/definitions/optional_string",
+          "description": "Callnumber used by AcceptItem when the message has no ItemDescription/CallNumber."
+        },
+        "item_itemtype": {
+          "$ref": "#/definitions/optional_string",
+          "description": "Fallback itemtype for items created by AcceptItem."
+        },
+        "item_ccode": {
+          "$ref": "#/definitions/optional_string",
+          "description": "Collection code for items created by AcceptItem."
+        },
+        "item_location": {
+          "$ref": "#/definitions/optional_string",
+          "description": "Shelving location for items created by AcceptItem."
+        },
+        "do_not_include_user_identifier_primary_key": {
+          "$ref": "#/definitions/flag",
+          "description": "LookupUser does not send the borrowernumber in a UserId block.",
+          "default": 0
+        },
+        "user_id_lookup_field": {
+          "$ref": "#/definitions/optional_string",
+          "description": "Search this borrowers column for the user id instead of cardnumber/userid (e.g. sort1)."
+        },
         "lookup_user_id": {
-          "enum": ["cardnumber", "userid", "borrowernumber", "same", null]
+          "enum": ["cardnumber", "userid", "borrowernumber", "same", null],
+          "description": "Which id LookupUser sends back. 'same' echoes whatever id was sent.",
+          "default": "cardnumber"
         },
-        "request_identifier_value_as_barcode": { "$ref": "#/definitions/flag" },
-        "format_ValidToDate": { "$ref": "#/definitions/optional_string" },
-        "format_DateDue": { "$ref": "#/definitions/optional_string" },
-        "suppress_in_opac": { "$ref": "#/definitions/flag" },
-        "ignore_item_requests": { "$ref": "#/definitions/flag" },
-        "deny_duplicate_barcodes": { "$ref": "#/definitions/flag" },
-        "accept_item_title_prefix": { "$ref": "#/definitions/optional_string" },
-        "accept_item_marc_modification_template": { "$ref": "#/definitions/optional_string" },
+        "request_identifier_value_as_barcode": {
+          "$ref": "#/definitions/flag",
+          "description": "AcceptItem uses RequestId/RequestIdentifierValue as the barcode instead of ItemId/ItemIdentifierValue.",
+          "default": 0
+        },
+        "format_ValidToDate": {
+          "$ref": "#/definitions/optional_string",
+          "description": "strftime format for UserPrivilege/ValidToDate in LookupUser. The NCIP spec calls for %Y-%m-%dT%H:%M:%S.",
+          "default": "%Y-%m-%d"
+        },
+        "format_DateDue": {
+          "$ref": "#/definitions/optional_string",
+          "description": "strftime format for DateDue in CheckOutItem.",
+          "default": "%Y-%m-%dT%H:%M:%S"
+        },
+        "suppress_in_opac": {
+          "$ref": "#/definitions/flag",
+          "description": "Set to 1 to hide records created by AcceptItem from OPAC search results."
+        },
+        "ignore_item_requests": {
+          "$ref": "#/definitions/flag",
+          "description": "RequestItem does not create holds, it just returns success.",
+          "default": 0
+        },
+        "deny_duplicate_barcodes": {
+          "$ref": "#/definitions/flag",
+          "description": "AcceptItem rejects messages whose barcode already exists instead of generating a new one.",
+          "default": 0
+        },
+        "accept_item_title_prefix": {
+          "$ref": "#/definitions/optional_string",
+          "description": "Word or phrase prepended to titles of records created by AcceptItem."
+        },
+        "accept_item_marc_modification_template": {
+          "$ref": "#/definitions/optional_string",
+          "description": "Name of the Koha MARC modification template to apply to records created by AcceptItem."
+        },
         "accept_item_uppercase_fields": {
           "type": ["array", "null"],
           "items": {
             "type": "string",
             "pattern": "^\\w+\\.\\w+$|^[0-9]{3}\\$.$"
-          }
+          },
+          "description": "List of fields AcceptItem converts to upper case: database columns (biblio.title, items.itemcallnumber) or MARC field$subfield pairs (100$a)."
         },
-        "delete_item_on_checkin": { "$ref": "#/definitions/flag" },
-        "delete_item_on_checkin_itemtype": { "$ref": "#/definitions/optional_string" },
-        "delete_item_on_checkin_homebranch": { "$ref": "#/definitions/optional_string" },
-        "delete_item_on_checkin_holdingbranch": { "$ref": "#/definitions/optional_string" }
+        "delete_item_on_checkin": {
+          "$ref": "#/definitions/flag",
+          "description": "CheckInItem acts as if DeleteItem had been called directly after the checkin.",
+          "default": 0
+        },
+        "delete_item_on_checkin_itemtype": {
+          "$ref": "#/definitions/optional_string",
+          "description": "Limit delete_item_on_checkin to this itemtype."
+        },
+        "delete_item_on_checkin_homebranch": {
+          "$ref": "#/definitions/optional_string",
+          "description": "Limit delete_item_on_checkin to this homebranch."
+        },
+        "delete_item_on_checkin_holdingbranch": {
+          "$ref": "#/definitions/optional_string",
+          "description": "Limit delete_item_on_checkin to this holdingbranch."
+        }
       }
     }
   }

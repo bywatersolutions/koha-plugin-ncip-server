@@ -167,6 +167,7 @@ sub configure {
     $template->param(
         errors        => \@errors,
         configuration => $configuration // $self->retrieve_data('configuration'),
+        config_schema => $self->mbf_read('config_schema.json'),
     );
 
     $self->output_html( $template->output() );

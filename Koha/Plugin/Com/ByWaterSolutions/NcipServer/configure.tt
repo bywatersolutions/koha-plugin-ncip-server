@@ -6,10 +6,24 @@
 
     [% Asset.css("lib/codemirror/codemirror.min.css") | $raw %]
     [% Asset.css("lib/codemirror/lint.min.css") | $raw %]
+    [% Asset.css("lib/codemirror/show-hint.css") | $raw %]
     <style>
       .CodeMirror {
         border: 2px solid #eee;
         height: auto;
+      }
+      .CodeMirror-hints {
+        max-width: 40em;
+      }
+      .CodeMirror-hint {
+        white-space: normal;
+      }
+      .config-hint-note {
+        display: block;
+        color: #696969;
+      }
+      .CodeMirror-hint-active .config-hint-note {
+        color: inherit;
       }
     </style>
 
@@ -56,8 +70,118 @@
     [% Asset.js( "lib/codemirror/lint.min.js" ) | $raw %]
     [% Asset.js( "lib/linters/js-yaml.min.js" ) | $raw %]
     [% Asset.js( "lib/codemirror/yaml-lint.min.js" ) | $raw %]
+    [% Asset.js( "lib/codemirror/show-hint.js" ) | $raw %]
 
     <script nonce="[% Koha.CSPNonce | $raw %]">
+        // Completions come from config_schema.json, so a key added to the schema is offered here too
+        var config_schema = [% config_schema | $raw %];
+        var key_line = /^(\s*)(\w+):/;
+        var skip_line = /^\s*(#|$)/;
+
+        function schema_property( property ) {
+            var ref = property["$ref"];
+            return ref ? Object.assign( {}, config_schema.definitions[ ref.split("/").pop() ], property ) : property;
+        }
+
+        // Walk up to the first key with less indentation to find which schema object the line belongs to
+        function block_of( cm, line_number, indent ) {
+            if ( indent === 0 ) return { properties: config_schema.properties, first: 0 };
+            for ( var n = line_number - 1; n >= 0; n-- ) {
+                var text = cm.getLine(n);
+                if ( skip_line.test(text) ) continue;
+                var parent_indent = text.match(/^\s*/)[0].length;
+                if ( parent_indent >= indent ) continue;
+                var match = text.match(key_line);
+                if ( !match ) return {};
+                var parent = block_of( cm, n, parent_indent ).properties;
+                var property = parent && parent[ match[2] ];
+                return { properties: property && property.properties, first: n + 1 };
+            }
+            return {};
+        }
+
+        function key_hints( cm, block, indent, line_number ) {
+            var present = {};
+            for ( var n = block.first; n < cm.lineCount(); n++ ) {
+                var text = cm.getLine(n);
+                if ( skip_line.test(text) ) continue;
+                var line_indent = text.match(/^\s*/)[0].length;
+                if ( line_indent < indent ) break;
+                var match = text.match(key_line);
+                if ( match && line_indent === indent && n !== line_number ) present[ match[2] ] = true;
+            }
+
+            var child_indent = "\n" + " ".repeat( indent + cm.getOption("indentUnit") );
+            return Object.keys( block.properties ).filter( function (name) { return !present[name] } ).map( function (name) {
+                var property = schema_property( block.properties[name] );
+                var types = [].concat( property.type || [] );
+                var note = property.description;
+                if ( property.default !== undefined ) note += " Default: " + property.default;
+                return {
+                    name: name,
+                    note: note,
+                    text: name + ":" + (
+                          types.indexOf("array") >= 0 ? child_indent + "- "
+                        : types.indexOf("object") >= 0 ? child_indent
+                        : " " ),
+                    render: render_hint
+                };
+            });
+        }
+
+        function value_hints( property ) {
+            if ( !property ) return [];
+            var values
+                = property.enum ? property.enum.filter( function (value) { return value !== null } )
+                : property["$ref"] === "#/definitions/flag" ? [ 1, 0 ]
+                : [];
+            if ( property.default !== undefined && values.indexOf( property.default ) < 0 ) values.unshift( property.default );
+            return values.map( function (value) {
+                return {
+                    name: String(value),
+                    note: value === property.default ? "Default" : "",
+                    text: String(value),
+                    render: render_hint
+                };
+            });
+        }
+
+        function render_hint( element, data, hint ) {
+            element.appendChild( document.createTextNode( hint.name ) );
+            if ( hint.note ) {
+                var note = document.createElement("span");
+                note.className = "config-hint-note";
+                note.textContent = hint.note;
+                element.appendChild(note);
+            }
+        }
+
+        function config_hint( cm ) {
+            var cursor = cm.getCursor();
+            var before = cm.getLine( cursor.line ).slice( 0, cursor.ch );
+            var value_match = before.match( /^(\s*)(\w+):\s+(\S*)$/ );
+            var key_match = before.match( /^(\s*)(\w*)$/ );
+            var match = value_match || key_match;
+            if ( !match ) return;
+
+            var indent = match[1].length;
+            var block = block_of( cm, cursor.line, indent );
+            if ( !block.properties ) return;
+
+            var typed = ( value_match ? value_match[3] : key_match[2] ).toLowerCase();
+            var list = ( value_match
+                ? value_hints( block.properties[ value_match[2] ] )
+                : key_hints( cm, block, indent, cursor.line )
+            ).filter( function (hint) { return hint.name.toLowerCase().indexOf(typed) >= 0 } );
+
+            var result = { list: list, from: CodeMirror.Pos( cursor.line, cursor.ch - typed.length ), to: cursor };
+
+            // After picking a key, offer its values, or the keys of the block it opens
+            if ( key_match ) CodeMirror.on( result, "pick", function () { setTimeout( function () { cm.showHint() }, 0 ) } );
+
+            return result;
+        }
+
         // Plain JS instead of jQuery's document ready, the wrapper loads jQuery after this content.
         // Wait for the page to finish loading, an editor created mid-page measures too early and stays blank until clicked.
         window.addEventListener( "load", function () {
@@ -66,9 +190,19 @@
                 mode: 'text/x-yaml',
                 lineWrapping: false,
                 gutters: ["CodeMirror-lint-markers"],
-                lint: true
+                lint: true,
+                extraKeys: { "Ctrl-Space": "autocomplete" },
+                hintOptions: { hint: config_hint, completeSingle: false }
             });
             editor.setSize(1000, 300);
+
+            // Open the completions while typing a key, or after the colon for a value
+            editor.on( "inputRead", function ( cm, change ) {
+                if ( cm.state.completionActive ) return;
+                var cursor = cm.getCursor();
+                var before = cm.getLine( cursor.line ).slice( 0, cursor.ch );
+                if ( /\w$/.test( change.text[0] ) || /:\s$/.test(before) ) cm.showHint();
+            });
         });
     </script>
 

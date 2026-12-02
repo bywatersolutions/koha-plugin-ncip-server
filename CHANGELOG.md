@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- The configuration editor suggests settings as you type, or when you press
+  Ctrl-Space, with a short description and the default for each. For settings
+  with a fixed set of values, such as `lookup_user_id`, it suggests the values
+  too.
+
+### Fixed
+
+- The documented default for `trap_hold_on_accept_item` is now correct. Holds
+  are trapped when an item is accepted unless the setting is 0.
+
 ## [0.2.1] - 2026-11-23
 
 ### Fixed

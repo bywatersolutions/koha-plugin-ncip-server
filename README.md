@@ -149,8 +149,14 @@ The configuration is validated against a JSON schema
 loaded. Misspelled keys, values of the wrong shape, and unknown keys (such as
 pasting a whole standalone `config.yml` instead of just its `koha:` block)
 are reported on the page. The warnings are advisory, the configuration is
-saved either way. When adding a new configuration key to the plugin, add it
-to the schema too, or it will be flagged as unknown.
+saved either way.
+
+The configuration editor offers the schema's keys and values as you type
+(or press Ctrl-Space), with each key's description and default. When adding a
+new configuration key to the plugin, add it to the schema with a description,
+and to the tables below. `t/ConfigSchema.t` fails if the code reads a key the
+schema doesn't have, or a schema key has no description or isn't in this
+README.
 
 ### Authentication
 
@@ -190,7 +196,7 @@ automatically when the plugin is installed, and the preferences are deleted.
 | `always_generate_barcode` | 0 | AcceptItem | Always generate a new barcode, even if the requested barcode is unused. |
 | `barcode_prefix` | none | AcceptItem | Prefix added to incoming barcodes. |
 | `no_error_on_return_without_checkout` | 0 | CheckInItem | Return success instead of an error when checking in an item with no checkout. |
-| `trap_hold_on_accept_item` | 0 | AcceptItem | Trap the hold at accept time (set it waiting or in transit). |
+| `trap_hold_on_accept_item` | 1 | AcceptItem | Trap the hold at accept time (set it waiting or in transit). |
 | `trap_hold_on_checkin` | 0 | CheckInItem | Trap the hold at checkin time instead. Implies `no_error_on_return_without_checkout`. |
 | `itemtype_map` | none | AcceptItem | Map of `ItemOptionalFields/Format` values to Koha itemtypes. |
 | `replacement_price` | none | AcceptItem | Replacement price for created items. |
